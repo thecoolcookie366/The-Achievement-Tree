@@ -386,7 +386,7 @@ addLayer("p", {
             name: "Pay respect",
             desc: "Thank you. (import only)",
             rarity: 389,
-            color: "#bcbcbc",
+            color: "#858585",
             icon: "◎",
             id: "pr",
         },
@@ -402,9 +402,17 @@ addLayer("p", {
             name: "Going backwards",
             desc: "Type backwards in the input.",
             rarity: 444,
-            color: "#bcbcbc",
+            color: "#858585",
             icon: "◎",
             id: "hca?!",
+        },
+        38: {
+            name: "Start's Achievement",
+            desc: "Buy that upgrade in Start.",
+            rarity: 777,
+            color: "#858585",
+            icon: "◎",
+            id: "stach"
         },
     },
     tabFormat: [
@@ -593,12 +601,12 @@ addLayer("s", {
     }},
     tooltip: "Start",
     nodeStyle: {
-        background: "linear-gradient(#e33b3b, #8a13a3, #0d011a)",
+        background: "linear-gradient(#14a377, #0d5c43, #041a13)",
         backgroundOrigin: "border-box",
-        borderColor: "rgba(227, 59, 59, 0.4)",
+        borderColor: "rgba(20, 163, 119, 0.4)",
         color: "rgb(255, 255, 255)"
     },
-    color: "#e33b3b",
+    color: "#14a377",
     requires: new Decimal(1),
     resource: "starts",
     baseResource: "protons",
@@ -641,7 +649,7 @@ addLayer("s", {
         14: {
             title: "Achievements! I love achievements!",
             description: "Get a free achievement when you buy this!",
-            cost: new Decimal(50e50),
+            cost: new Decimal(50),
             onPurchase() {
                 if (player.p && player.p.completedAchievements && !player.p.completedAchievements.includes("stach")) {
                     player.p.completedAchievements.push("stach")
