@@ -1,7 +1,7 @@
 let modInfo = {
 	name: "The Achievement Tree",
 	author: "thecoolcookie366",
-	pointsName: "glass",
+	pointsName: "qlay",
 	modFiles: ["layers.js", "tree.js"],
 
 	discordName: "Cookie's Creations Server",

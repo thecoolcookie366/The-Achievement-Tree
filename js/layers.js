@@ -5,10 +5,13 @@ addLayer("p", {
     startData() { return {
         unlocked: true,
         points: new Decimal(0),
-        completedAchievements: []
+        completedAchievements: [],
+        hasPlayedBefore: false,
+        lastSessionDuration: null
     }},
     tooltip() {
-        return "Protons<br> " + player.p.completedAchievements.length + " Achievements"
+        let totalProtons = layers.p.getTotalAchievementValue().toLocaleString()
+        return totalProtons + " Protons<br>" + player.p.completedAchievements.length + " Achievements"
     },
     nodeStyle: {
         background: "linear-gradient(#00d2ff, #00458e, #0d011a)",
@@ -34,7 +37,41 @@ addLayer("p", {
     branches:[''],
     row: 0,
     layerShown(){return true},
+    getTotalAchievementValue() {
+        let total = 0
+        if (!player.p || !player.p.completedAchievements || !layers.p || !layers.p.customAchievements) return 0
+        
+        let allAchs = Object.values(layers.p.customAchievements)
+        player.p.completedAchievements.forEach(unlockedId => {
+            let found = allAchs.find(ac => ac.id === unlockedId)
+            if (found && typeof found.rarity === "number" && found.rarity !== Infinity) {
+                total += found.rarity
+            }
+        })
+        return total
+    },
     update(diff) {
+        if (!window.hasQuickSessionSetup && player && player.p) {
+            window.hasQuickSessionSetup = true
+            window.sessionStartTime = Date.now()
+            let wasPlayedBefore = player.p.hasPlayedBefore
+            if (wasPlayedBefore && player.p.lastSessionDuration !== null && player.p.lastSessionDuration <= 5000) {
+                if (player.p.completedAchievements && !player.p.completedAchievements.includes("quick")) {
+                    player.p.completedAchievements.push("quick")
+                }
+            }
+            player.p.lastSessionDuration = null
+            player.p.hasPlayedBefore = true
+            let recordLeave = function() {
+                if (wasPlayedBefore && player && player.p) {
+                    player.p.lastSessionDuration = Date.now() - window.sessionStartTime
+                    save()
+                }
+            }
+            window.addEventListener("beforeunload", recordLeave)
+            window.addEventListener("pagehide", recordLeave)
+        }
+
         let activeLayer = this.layer
         let list = layers[activeLayer].customAchievements
         if (!list) return
@@ -73,7 +110,6 @@ addLayer("p", {
                         player[activeLayer].completedAchievements.push(ac.id)
                         if (ac.id === "begin") {
                             save()
-                            window.location.reload()
                         }
                     }
                 }
@@ -202,45 +238,45 @@ addLayer("p", {
             chancePerSec: 111111,
             reqId: "rng4"
         },
-        14: {
+        /* 14: {
             name: " ",
             desc: " ",
             rarity: 90000,
             color: "#14a377",
             icon: "◉",
             id: " ",
-        },
+        }, */
         15: {
             name: "Impossibly lucky",
-            desc: "1/13,983,816 chance to get this per second when you have 'Ridiculously lucky' unlocked.",
+            desc: "1/13,983,816 chance to get this per millisecond when you have 'Ridiculously lucky' unlocked.",
             rarity: 655360,
             color: "#c91ca3",
             icon: "❖",
             id: "rng6",
             isRNG: true,
-            chancePerSec: 13983816,
+            chancePerSec: 13983.816,
             reqId: "rng5"
         },
-        16: {
+        /* 16: {
             name: " ",
             desc: " ",
             rarity: 1000000,
             color: "#a89519",
             icon: "✦",
             id: " ",
-        },
+        }, */
         17: {
             name: "You're too lucky...",
-            desc: "1/292,201,338 chance to get this per second when you have 'Impossibly lucky' unlocked.",
+            desc: "1/292,201,338 chance to get this per millisecond when you have 'Impossibly lucky' unlocked.",
             rarity: 10485760,
             color: "#54ab16",
             icon: "★",
             id: "rng7",
             isRNG: true,
-            chancePerSec: 292201338,
+            chancePerSec: 292201.338,
             reqId: "rng6"
         },
-        18: {
+        /* 18: {
             name: " ",
             desc: " ",
             rarity: 15000000,
@@ -323,7 +359,7 @@ addLayer("p", {
             icon: "✹",
             id: "thart",
             done() { return false }
-        },
+        }, */
         28: {
             name: "Hippopotomonstrosesquippedaliophobia",
             desc: "Type the longest word (pneumonoultramicroscopicsilicovolcanoconiosis) in the input.",
@@ -414,64 +450,184 @@ addLayer("p", {
             icon: "◎",
             id: "stach"
         },
+        39: {
+            name: "Useful information",
+            desc: "Import something within this achievement ui.",
+            rarity: 500,
+            color: "#858585",
+            icon: "◎",
+            id: "ui"
+        },
+        40: {
+            name: "Find the achievement",
+            desc: "Where can you get this?",
+            rarity: 750,
+            color: "#858585",
+            icon: "◎",
+            id: "find1"
+        },
+        41: {
+            name: "Alphabet",
+            desc: "Type the whole alphabet.",
+            rarity: 333,
+            color: "#858585",
+            icon: "◎",
+            id: "alpha"
+        },
+        42: {
+            name: "Hi, I came for an achievement! Ok bye",
+            desc: "Enter, leave.",
+            rarity: 1250,
+            color: "#e33b3b",
+            icon: "■",
+            id: "quick",
+        },
+        43: {
+            name: "Achievement^2",
+            desc: "Encode achievement with itself.",
+            rarity: 10112,
+            color: "#cf7a1d",
+            icon: "⬠",
+            id: "ach^2"
+        },
     },
-    tabFormat: [
-        ["raw-html", function() {
-            let htmlStr = `<div style="display: flex; flex-direction: column; gap: 6px; width: 100%; max-width: 600px; margin: 0 auto; text-align: left; font-family: monospace;">`
-            let targetLayerObj = layers.p
-            if (!targetLayerObj || !targetLayerObj.customAchievements) return ""
-            let sortedAchievements = Object.values(targetLayerObj.customAchievements).sort((a, b) => {
-                let aVal = a.rarity === Infinity ? 9e20 : a.rarity
-                let bVal = b.rarity === Infinity ? 9e20 : b.rarity
-                if (aVal === 0) return 1
-                if (bVal === 0) return -1
-                return aVal - bVal
-            })
-            sortedAchievements.forEach(ac => {
-                let isObtained = player.p.completedAchievements ? player.p.completedAchievements.includes(ac.id) : false
-                let chanceText = (ac.rarity === 0 || ac.rarity === Infinity) ? "Value: ∅" : `Value: ${ac.rarity.toLocaleString()}`
-                let statusText = isObtained ? "unlocked!" : "locked"
-                let opacity = isObtained ? "1.5" : "0.5"
-                
-                let renderIcon = `<div style="font-size: 26px; width: 32px; text-align: center;">${ac.icon}</div>`
-                if (ac.is3DCube) {
-                    renderIcon = `
-                    <div style="width: 32px; height: 32px; display: flex; align-items: center; justify-content: center;">
-                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${ac.color || '#fff'}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                            <polygon points="12 2 22 7 22 17 12 22 2 17 2 7" />
-                            <polyline points="2 7 12 12 22 7" />
-                            <line x1="12" y1="12" x2="12" y2="22" />
-                        </svg>
-                    </div>`
-                }
+    milestones: {
+        0: {
+            requirementDescription: "100 protons",
+            effectDescription: "Just getting started...",
+            done() { return layers.p.getTotalAchievementValue() >= 100 }
+        },
+        1: {
+            requirementDescription: "10,000 protons",
+            effectDescription: "Unlocked Start yet?",
+            done() { return layers.p.getTotalAchievementValue() >= 1e4 }
+        },
+        2: {
+            requirementDescription: "1,000,000 protons",
+            effectDescription: "Unlocked Loop Start yet?",
+            done() { return layers.p.getTotalAchievementValue() >= 1e6 }
+        },
+        3: {
+            requirementDescription: "100,000,000 protons",
+            effectDescription: "Unlocked Loop End yet?",
+            done() { return layers.p.getTotalAchievementValue() >= 1e8 }
+        },
+        4: {
+            requirementDescription: "1e10 protons",
+            effectDescription: "Unlocked En- wait, how do you escape a loop?",
+            done() { return layers.p.getTotalAchievementValue() >= 1e10 }
+        },
+        5: {
+            requirementDescription: "1e12 protons",
+            effectDescription: "You made it out...",
+            done() { return layers.p.getTotalAchievementValue() >= 1e10 }
+        },
+    },
+    tabFormat: {
+        "Achievements": {
+            content: [
+                ["raw-html", function() {
+                    let totalVal = layers.p.getTotalAchievementValue().toLocaleString()
+                    let hue = Math.floor((Date.now() / 15) % 360)
+                    let rainbowColor = `hsl(${hue}, 95%, 60%)`
+                    let rainbowGlow = `hsla(${hue}, 95%, 60%, 0.4)`
 
-                let rewardText = ac.rewardDesc ? `<div style="font-size: 11px; color: #e6c229; margin-top: 2px; font-weight: bold;">Reward: ${ac.rewardDesc}</div>` : ""
-                let acKey = Object.keys(targetLayerObj.customAchievements).find(k => targetLayerObj.customAchievements[k].id === ac.id) || ac.id
-                let clickAction = ac.isClickAch ? `onclick="layers.p.customAchievements[${acKey}].click()"` : ""
-                let glowStyle = ac.isClickAch ? `onmouseenter="this.style.boxShadow='0 0 12px ${ac.color || '#fff'}', inset 0 0 10px rgba(0,0,0,0.6)'; this.style.filter='brightness(1.15)'" onmouseleave="this.style.boxShadow='inset 0 0 10px rgba(0,0,0,0.6)'; this.style.filter='none'"` : ""
+                    return `<div style="font-family: monospace; font-size: 18px; margin-bottom: 12px; font-weight: bold; color: ${rainbowColor}; text-shadow: 0 0 8px ${rainbowGlow};">You have ${totalVal} protons.<br>(total achievement value)</div>`
+                }],
+                ["raw-html", function() {
+                    let htmlStr = `<div style="display: flex; flex-direction: column; gap: 6px; width: 100%; max-width: 600px; margin: 0 auto; text-align: left; font-family: monospace;">`
+                    let targetLayerObj = layers.p
+                    if (!targetLayerObj || !targetLayerObj.customAchievements) return ""
+                    let sortedAchievements = Object.values(targetLayerObj.customAchievements).sort((a, b) => {
+                        let aVal = a.rarity === Infinity ? 9e20 : a.rarity
+                        let bVal = b.rarity === Infinity ? 9e20 : b.rarity
+                        if (aVal === 0) return 1
+                        if (bVal === 0) return -1
+                        return aVal - bVal
+                    })
+                    sortedAchievements.forEach(ac => {
+                        let isObtained = player.p.completedAchievements ? player.p.completedAchievements.includes(ac.id) : false
+                        let chanceText = (ac.rarity === 0 || ac.rarity === Infinity) ? "Value: ∅" : `Value: ${ac.rarity.toLocaleString()}`
+                        let statusText = isObtained ? "unlocked!" : "locked"
+                        let opacity = isObtained ? "1.5" : "0.5"
+                        
+                        let renderIcon = `<div style="font-size: 26px; width: 32px; text-align: center;">${ac.icon}</div>`
+                        if (ac.is3DCube) {
+                            renderIcon = `
+                            <div style="width: 32px; height: 32px; display: flex; align-items: center; justify-content: center;">
+                                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${ac.color || '#fff'}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                    <polygon points="12 2 22 7 22 17 12 22 2 17 2 7" />
+                                    <polyline points="2 7 12 12 22 7" />
+                                    <line x1="12" y1="12" x2="12" y2="22" />
+                                </svg>
+                            </div>`
+                        }
 
-                htmlStr += `
-                <div ${glowStyle} ${clickAction} style="display: flex; align-items: center; justify-content: space-between; background: #161616; border: 2px solid ${ac.color || '#fff'}; border-radius: 6px; padding: 8px 12px; color: ${ac.color || '#fff'}; opacity: ${opacity}; box-shadow: inset 0 0 10px rgba(0,0,0,0.6); transition: all 0.2s ease; cursor: ${ac.isClickAch ? 'pointer' : 'default'};">
-                    <div style="display: flex; align-items: center; gap: 14px;">
-                        ${renderIcon}
-                        <div>
-                            <div style="font-size: 16px; font-weight: bold; text-shadow: 0 0 4px ${ac.color || '#fff'};">${ac.name}</div>
-                            <div style="font-size: 12px; color: #fff; margin-top: 2px;">
-                                ${chanceText} • <span style="color: ${isObtained ? '#4ef072' : '#888'}; font-weight: ${isObtained ? 'bold' : 'normal'}">${statusText}</span>
+                        let rewardText = ac.rewardDesc ? `<div style="font-size: 11px; color: #e6c229; margin-top: 2px; font-weight: bold;">Reward: ${ac.rewardDesc}</div>` : ""
+                        let acKey = Object.keys(targetLayerObj.customAchievements).find(k => targetLayerObj.customAchievements[k].id === ac.id) || ac.id
+                        let clickAction = ac.isClickAch ? `onclick="layers.p.customAchievements[${acKey}].click()"` : ""
+                        let glowStyle = ac.isClickAch ? `onmouseenter="this.style.boxShadow='0 0 12px ${ac.color || '#fff'}', inset 0 0 10px rgba(0,0,0,0.6)'; this.style.filter='brightness(1.15)'" onmouseleave="this.style.boxShadow='inset 0 0 10px rgba(0,0,0,0.6)'; this.style.filter='none'"` : ""
+
+                        htmlStr += `
+                        <div ${glowStyle} ${clickAction} style="display: flex; align-items: center; justify-content: space-between; background: #161616; border: 2px solid ${ac.color || '#fff'}; border-radius: 6px; padding: 8px 12px; color: ${ac.color || '#fff'}; opacity: ${opacity}; box-shadow: inset 0 0 10px rgba(0,0,0,0.6); transition: all 0.2s ease; cursor: ${ac.isClickAch ? 'pointer' : 'default'};">
+                            <div style="display: flex; align-items: center; gap: 14px;">
+                                ${renderIcon}
+                                <div>
+                                    <div style="font-size: 16px; font-weight: bold; text-shadow: 0 0 4px ${ac.color || '#fff'};">${ac.name}</div>
+                                    <div style="font-size: 12px; color: #fff; margin-top: 2px;">
+                                        ${chanceText} • <span style="color: ${isObtained ? '#4ef072' : '#888'}; font-weight: ${isObtained ? 'bold' : 'normal'}">${statusText}</span>
+                                    </div>
+                                    <div style="font-size: 11px; color: #ccc; margin-top: 1px; font-style: italic;">${ac.desc}</div>
+                                    ${rewardText}
+                                </div>
                             </div>
-                            <div style="font-size: 11px; color: #ccc; margin-top: 1px; font-style: italic;">${ac.desc}</div>
-                            ${rewardText}
-                        </div>
-                    </div>
-                    <div style="text-align: right; font-size: 11px; color: #666; line-height: 1.3;">
-                        <div>ID: ${ac.id}</div>
-                    </div>
-                </div>`
-            })
-            htmlStr += `</div>`
-            return htmlStr
-        }]
-    ],
+                            <div style="text-align: right; font-size: 11px; color: #666; line-height: 1.3;">
+                                <div>ID: ${ac.id}</div>
+                            </div>
+                        </div>`
+                    })
+                    htmlStr += `</div>`
+                    return htmlStr
+                }]
+            ]
+        },
+        "Milestones": {
+            content: [
+                ["raw-html", function() {
+                    let totalVal = layers.p.getTotalAchievementValue().toLocaleString()
+                    let hue = Math.floor((Date.now() / 15) % 360)
+                    let rainbowColor = `hsl(${hue}, 95%, 60%)`
+                    let rainbowGlow = `hsla(${hue}, 95%, 60%, 0.4)`
+
+                    let htmlStr = `<div style="font-family: monospace; font-size: 18px; margin-bottom: 12px; font-weight: bold; color: ${rainbowColor}; text-shadow: 0 0 8px ${rainbowGlow};">You have ${totalVal} protons.<br>(total achievement value)</div>`
+                    htmlStr += `<div style="display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 450px; margin: 0 auto; font-family: monospace;">`
+
+                    let msList = layers.p.milestones
+                    if (msList) {
+                        Object.keys(msList).forEach(id => {
+                            let ms = msList[id]
+                            let isDone = hasMilestone("p", id)
+                            let cardStyle = isDone
+                                ? `background: #222222; border: 2px solid ${rainbowColor}; color: ${rainbowColor}; text-shadow: 0 0 6px ${rainbowGlow}; box-shadow: inset 0 0 12px rgba(255, 255, 255, 0.12); opacity: 1;`
+                                : `background: #141414; border: 2px solid #555555; color: #888888; opacity: 0.7;`
+                            
+                            let statusLabel = isDone ? "unlocked" : "locked"
+
+                            htmlStr += `
+                            <div style="${cardStyle} border-radius: 6px; padding: 12px 16px; text-align: center;">
+                                <div style="font-size: 16px; font-weight: bold;">${ms.requirementDescription}</div>
+                                <div style="font-size: 13px; margin-top: 4px;">${ms.effectDescription}</div>
+                                <div style="font-size: 10px; margin-top: 6px; opacity: 0.8;">[${statusLabel}]</div>
+                            </div>`
+                        })
+                    }
+
+                    htmlStr += `</div>`
+                    return htmlStr
+                }]
+            ]
+        }
+    },
 })
 
 addLayer("i", {
@@ -560,6 +716,20 @@ addLayer("i", {
                                 player['${activeLayer}'].inputText = '';
                                 document.getElementById('text-input-field').value = '';
                             }
+                        } else if (cleanValLower === 'abcdefghijklmnopqrstuvwxyz') {
+                            matched = true;
+                            if (player.p && player.p.completedAchievements && !player.p.completedAchievements.includes('alpha')) {
+                                player.p.completedAchievements.push('alpha');
+                                player['${activeLayer}'].inputText = '';
+                                document.getElementById('text-input-field').value = '';
+                            }
+                        } else if (cleanValLower === 'aeoqiqiyiam') {
+                            matched = true;
+                            if (player.p && player.p.completedAchievements && !player.p.completedAchievements.includes('ach^2')) {
+                                player.p.completedAchievements.push('ach^2');
+                                player['${activeLayer}'].inputText = '';
+                                document.getElementById('text-input-field').value = '';
+                            }
                         }
                         
                         if (cleanVal !== '') {
@@ -633,17 +803,17 @@ addLayer("s", {
     upgrades: {
         11: {
             title: "Begin.",
-            description: "Start getting 0.2 glass/s. ",
+            description: "Start getting 0.2 qlay/s. ",
             cost: new Decimal(0),
         },
         12: {
             title: "Is this the world's most generic upgrade?",
-            description: "x2 glass/s.",
+            description: "x2 qlay/s.",
             cost: new Decimal(3),
         },
         13: {
             title: "This is getting boring.",
-            description: "x2.5 glass/s, and automatically generate starts.",
+            description: "x2.5 qlay/s, and automatically generate starts.",
             cost: new Decimal(10),
         },
         14: {
@@ -686,4 +856,40 @@ addLayer("s", {
         "blank",
         "upgrades"
     ]
+})
+
+addLayer("ls", {
+    name: "loopstart",
+    symbol: "LS",
+    position: 1,
+    startData() { return {
+        unlocked: true,
+        points: new Decimal(0),
+    }},
+    tooltip: "Loop Start",
+    nodeStyle: {
+        background: "linear-gradient(#4ef072, #259e41, #092e12)",
+        backgroundOrigin: "border-box",
+        borderColor: "rgba(78, 240, 114, 0.45)",
+        color: "rgb(255, 255, 255)"
+    },
+    color: "#4ef072",
+    requires: new Decimal("(e^1.79e308)2"),
+    resource: "loop starts",
+    baseResource: "starts",
+    baseAmount() { return player.points },
+    type: "normal",
+    exponent: 0.222,
+    row: 2,
+    layerShown() { 
+        return player.p.completedAchievements.includes("begin")
+    },
+    gainMult() {
+        let mult = new Decimal(1)
+        return mult
+    },
+    gainExp() {
+        let exp = new Decimal(1)
+        return exp
+    },
 })

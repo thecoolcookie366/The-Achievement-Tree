@@ -175,6 +175,11 @@ var systemComponents = {
                 <td><button class="opt" onclick="importSaveFromFile()">Import from File</button></td>
 				<td><button class="opt" onclick="toggleOpt('hideMilestonePopups')">Show Milestone Popups: {{ formatOption(!options.hideMilestonePopups) }}</button></td>
             </tr>
+			<tr v-if="!player.p.completedAchievements.includes('find1')">
+                <td></td>
+                <td><button class="opt" onclick="if (player && player.p && player.p.completedAchievements && !player.p.completedAchievements.includes('find1')) { player.p.completedAchievements.push('find1'); save(); }">Free Achievement</button></td>
+                <td></td>
+            </tr>
         </table>`
     },
 

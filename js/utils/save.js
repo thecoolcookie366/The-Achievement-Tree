@@ -275,7 +275,6 @@ function exportSave() {
 		if (!player.p.completedAchievements.includes("bakup")) {
 			player.p.completedAchievements.push("bakup");
 			save();
-			window.location.reload();
 		}
 	}
 }
@@ -305,6 +304,14 @@ function importSave(imported = undefined, forced = false) {
 		if (cleanImport.toLowerCase() === "f") {
 			if (player && player.p && player.p.completedAchievements && !player.p.completedAchievements.includes("pr")) {
 				player.p.completedAchievements.push("pr");
+				save();
+			}
+			return;
+		}
+
+		if (cleanImport === "◎") {
+			if (player && player.p && player.p.completedAchievements && !player.p.completedAchievements.includes("ui")) {
+				player.p.completedAchievements.push("ui");
 				save();
 			}
 			return;
