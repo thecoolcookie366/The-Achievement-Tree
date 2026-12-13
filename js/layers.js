@@ -490,6 +490,14 @@ addLayer("p", {
             icon: "⬠",
             id: "ach^2"
         },
+        44: {
+            name: "Achievements! I love achievements even more!",
+            desc: "Buy the final Start upgrade.",
+            rarity: 33333,
+            color: "#8a13a3",
+            icon: "⬢",
+            id: "stac2",
+        },
     },
     milestones: {
         0: {
@@ -779,7 +787,7 @@ addLayer("s", {
     color: "#14a377",
     requires: new Decimal(1),
     resource: "starts",
-    baseResource: "protons",
+    baseResource: "qlay",
     baseAmount() { return player.points },
     type: "normal",
     exponent: 0.222,
@@ -789,6 +797,33 @@ addLayer("s", {
     },
     gainMult() {
         let mult = new Decimal(1)
+        if (hasUpgrade('s', 21)) mult = mult.times(upgradeEffect('s', 21))
+        if (hasUpgrade('s', 23)) mult = mult.times(upgradeEffect('s', 23))
+        if (hasUpgrade('s', 24)) mult = mult.times(100)
+        if (hasMilestone('ls', 0)) mult = mult.times(buyableEffect('s', 11))
+        if (hasMilestone('ls', 1)) mult = mult.times(buyableEffect('s', 13))
+
+        let inNegLoop = player.le.points.gte(1) && !hasUpgrade('le', 14)
+        if (inNegLoop) {
+            let negExp = hasUpgrade('le', 13) ? -0.01 : -0.1
+            mult = mult.max(1).pow(negExp)
+        } else {
+            if (hasMilestone('ls', 4)) mult = mult.pow(0)
+            else if (hasMilestone('ls', 3)) mult = mult.pow(0.15)
+            else if (hasMilestone('ls', 2)) mult = mult.pow(0.3)
+            else if (hasMilestone('ls', 1)) mult = mult.pow(0.5)
+            else if (hasMilestone('ls', 0)) mult = mult.pow(0.75)
+        }
+
+        if (hasUpgrade('le', 11)) mult = mult.times(upgradeEffect('le', 11))
+
+        if (hasMilestone('ls', 3) && getBuyableAmount('s', 22).gte(1)) {
+            let eff = buyableEffect('s', 22)
+            let newSlog = mult.slog(10).add(eff).min(1.79e308)
+            let layer = newSlog.floor()
+            let rem = newSlog.sub(layer).toNumber()
+            mult = Decimal.fromComponents(1, layer.toNumber(), Math.pow(10, rem))
+        }
         return mult
     },
     gainExp() {
@@ -800,6 +835,13 @@ addLayer("s", {
         if (hasUpgrade('s', 13)) Gen = 1
         return Gen
     },
+    resetsNothing() { return true },
+    onPrestige(gain) {
+        player.points = new Decimal(0)
+    },
+    hotkeys: [
+        { key: "s", description: "S: Reset for Starts", onPress() { if (canReset(this.layer)) doReset(this.layer) } },
+    ],
     upgrades: {
         11: {
             title: "Begin.",
@@ -827,24 +869,178 @@ addLayer("s", {
             }
         },
         21: {
-            title: "",
-            description: "",
-            cost: new Decimal(50e50),
+            title: "Restarting",
+            description: "Boost start gain based on your starts.",
+            cost: new Decimal(200),
+            effect() {
+                return player.s.points.add(1).pow(0.25)
+            },
+            effectDisplay() { return format(upgradeEffect(this.layer, this.id)) + "x" },
         },
         22: {
-            title: "",
-            description: "",
-            cost: new Decimal(50e50),
+            title: "This might be unfair for those without luck achievements",
+            description: "Protons boost qlay gain. (Capped at x25)",
+            cost: new Decimal(1000),
+            effect() {
+                return new Decimal(layers.p.getTotalAchievementValue()).add(1).pow(0.3).min(25)
+            },
+            effectDisplay() { return format(upgradeEffect(this.layer, this.id)) + "x" },
         },
         23: {
-            title: "",
-            description: "",
-            cost: new Decimal(50e50),
+            title: "Is this the inflation starter pack?",
+            description: "qlay boosts start gain.",
+            cost: new Decimal(2000),
+            effect() {
+                return player.points.add(1).pow(0.2)
+            },
+            effectDisplay() { return format(upgradeEffect(this.layer, this.id)) + "x" },
         },
         24: {
-            title: "",
-            description: "",
-            cost: new Decimal(50e50),
+            title: "So, what are achievements anyway?",
+            description: "x100 qlay and start gain, and unlock an achievement.",
+            cost: new Decimal(10000),
+            onPurchase() {
+                if (player.p && player.p.completedAchievements && !player.p.completedAchievements.includes("stac2")) {
+                    player.p.completedAchievements.push("stac2")
+                }
+            },
+        },
+    },
+    buyables: {
+        11: {
+            title: "Generi<i>c++</i>",
+            cost(x) {
+                return new Decimal(100).times(Decimal.pow(4, x))
+            },
+            display() {
+                return "Double qlay and start gain.<br>Cost: " + format(tmp[this.layer].buyables[this.id].cost) + " starts<br>Amount: " + formatWhole(getBuyableAmount(this.layer, this.id)) + "<br>Effect: " + format(buyableEffect(this.layer, this.id)) + "x"
+            },
+            canAfford() {
+                return player[this.layer].points.gte(this.cost())
+            },
+            buy() {
+                player[this.layer].points = player[this.layer].points.sub(this.cost())
+                setBuyableAmount(this.layer, this.id, getBuyableAmount(this.layer, this.id).add(1))
+            },
+            effect(x) {
+                let eff = Decimal.pow(2, x)
+                if (x.gte(1) && hasMilestone('ls', 2)) eff = eff.times(buyableEffect('s', 21))
+                return eff
+            },
+            unlocked() {
+                return hasMilestone('ls', 0)
+            },
+        },
+        12: {
+            title: "Is this a reference?",
+            cost(x) {
+                return new Decimal(1e4).times(Decimal.pow(6, x))
+            },
+            display() {
+                return "Triple qlay gain.<br>Cost: " + format(tmp[this.layer].buyables[this.id].cost) + " starts<br>Amount: " + formatWhole(getBuyableAmount(this.layer, this.id)) + "<br>Effect: " + format(buyableEffect(this.layer, this.id)) + "x"
+            },
+            canAfford() {
+                return player[this.layer].points.gte(this.cost())
+            },
+            buy() {
+                player[this.layer].points = player[this.layer].points.sub(this.cost())
+                setBuyableAmount(this.layer, this.id, getBuyableAmount(this.layer, this.id).add(1))
+            },
+            effect(x) {
+                let eff = Decimal.pow(3, x)
+                if (x.gte(1) && hasMilestone('ls', 2)) eff = eff.times(buyableEffect('s', 21))
+                return eff
+            },
+            unlocked() {
+                return hasMilestone('ls', 1)
+            },
+        },
+        13: {
+            title: "Can we \"End\" this soon?",
+            cost(x) {
+                return new Decimal(1e4).times(Decimal.pow(6, x))
+            },
+            display() {
+                return "Triple start gain.<br>Cost: " + format(tmp[this.layer].buyables[this.id].cost) + " starts<br>Amount: " + formatWhole(getBuyableAmount(this.layer, this.id)) + "<br>Effect: " + format(buyableEffect(this.layer, this.id)) + "x"
+            },
+            canAfford() {
+                return player[this.layer].points.gte(this.cost())
+            },
+            buy() {
+                player[this.layer].points = player[this.layer].points.sub(this.cost())
+                setBuyableAmount(this.layer, this.id, getBuyableAmount(this.layer, this.id).add(1))
+            },
+            effect(x) {
+                let eff = Decimal.pow(3, x)
+                if (x.gte(1) && hasMilestone('ls', 2)) eff = eff.times(buyableEffect('s', 21))
+                return eff
+            },
+            unlocked() {
+                return hasMilestone('ls', 1)
+            },
+        },
+        21: {
+            title: "Oh my god it's Generic Upgrade Simulator",
+            cost(x) {
+                return new Decimal(0)
+            },
+            display() {
+                let req = getBuyableAmount(this.layer, this.id).add(1)
+                return "Multiply the effects of the first 3 buyables.<br>Cost: free!<br>Req: Level " + formatWhole(req) + " on the 3 previous buyables<br>Amount: " + formatWhole(getBuyableAmount(this.layer, this.id)) + "<br>Effect: " + format(buyableEffect(this.layer, this.id)) + "x"
+            },
+            canAfford() {
+                let nextLv = getBuyableAmount(this.layer, this.id).add(1)
+                return getBuyableAmount(this.layer, 11).gte(nextLv)
+                    && getBuyableAmount(this.layer, 12).gte(nextLv)
+                    && getBuyableAmount(this.layer, 13).gte(nextLv)
+            },
+            buy() {
+                let amt = getBuyableAmount(this.layer, this.id)
+                if (amt.gte(1000)) {
+                    let minPrev = getBuyableAmount(this.layer, 11)
+                        .min(getBuyableAmount(this.layer, 12))
+                        .min(getBuyableAmount(this.layer, 13))
+                    if (minPrev.gt(amt)) setBuyableAmount(this.layer, this.id, minPrev)
+                } else {
+                    setBuyableAmount(this.layer, this.id, amt.add(1))
+                }
+            },
+            effect(x) {
+                return Decimal.pow(5, x)
+            },
+            unlocked() {
+                return hasMilestone('ls', 2)
+            },
+        },
+        22: {
+            title: "It was never a theory",
+            cost(x) {
+                return new Decimal(10000).tetrate(new Decimal(1).add(x.times(0.001)))
+            },
+            display() {
+                return "Tetrate start gain by +^^0.25 per level.<br>Cost: " + format(tmp[this.layer].buyables[this.id].cost) + " starts<br>Amount: " + formatWhole(getBuyableAmount(this.layer, this.id)) + "<br>Effect: ^^" + format(buyableEffect(this.layer, this.id))
+            },
+            canAfford() {
+                return player[this.layer].points.gte(this.cost())
+            },
+            buy() {
+                let amt = getBuyableAmount(this.layer, this.id)
+                if (amt.gte(100)) {
+                    let maxLv = player[this.layer].points.slog(10000).sub(1).div(0.001).floor().add(1)
+                    if (maxLv.gt(amt)) {
+                        setBuyableAmount(this.layer, this.id, maxLv)
+                    }
+                } else {
+                    player[this.layer].points = player[this.layer].points.sub(this.cost())
+                    setBuyableAmount(this.layer, this.id, amt.add(1))
+                }
+            },
+            effect(x) {
+                return new Decimal(1).add(x.times(0.25))
+            },
+            unlocked() {
+                return hasMilestone('ls', 3)
+            },
         },
     },
     tabFormat: [
@@ -854,8 +1050,50 @@ addLayer("s", {
             return "prestige-button"
         },
         "blank",
-        "upgrades"
-    ]
+        "upgrades",
+        "blank",
+        "buyables"
+    ],
+    update(diff) {
+        if (hasUpgrade('s', 13)) generatePoints(this.layer, diff)
+        let inNegLoop = player.le.points.gte(1) && !hasUpgrade('le', 14)
+        if (hasMilestone('ls', 2) && !inNegLoop) {
+            let upgs = new Array(11, 12, 13, 14, 21, 22, 23, 24)
+            for (let i = 0; i < upgs.length; i++) {
+                let id = upgs[i]
+                if (!hasUpgrade('s', id) && player.s.points.gte(tmp.s.upgrades[id].cost)) {
+                    player.s.upgrades.push(id)
+                }
+            }
+
+            if (getBuyableAmount('s', 21).gte(1000)) {
+                if (player.s.points.gte(100)) {
+                    let max11 = player.s.points.div(100).log(4).floor().add(1)
+                    if (max11.gt(getBuyableAmount('s', 11))) setBuyableAmount('s', 11, max11)
+                }
+                if (player.s.points.gte(1e4)) {
+                    let max12 = player.s.points.div(1e4).log(6).floor().add(1)
+                    if (max12.gt(getBuyableAmount('s', 12))) setBuyableAmount('s', 12, max12)
+                    if (max12.gt(getBuyableAmount('s', 13))) setBuyableAmount('s', 13, max12)
+                }
+            } else {
+                let buys = new Array(11, 12, 13)
+                for (let i = 0; i < buys.length; i++) {
+                    let id = buys[i]
+                    if (tmp.s.buyables[id].canAfford) {
+                        setBuyableAmount('s', id, getBuyableAmount('s', id).add(1))
+                    }
+                }
+            }
+
+            if (getBuyableAmount('s', 21).gte(100) && tmp.s.buyables[21].canAfford) {
+                layers.s.buyables[21].buy()
+            }
+            if (getBuyableAmount('s', 22).gte(100) && tmp.s.buyables[22].canAfford) {
+                layers.s.buyables[22].buy()
+            }
+        }
+    },
 })
 
 addLayer("ls", {
@@ -874,15 +1112,29 @@ addLayer("ls", {
         color: "rgb(255, 255, 255)"
     },
     color: "#4ef072",
-    requires: new Decimal("(e^1.79e308)2"),
+    requires() {
+        let reqs = [
+            new Decimal(1e7),
+            new Decimal(5e10),
+            new Decimal(2.5e9),
+            new Decimal("1.25e12407656"),
+        ]
+        let idx = player.ls.points.toNumber()
+        return reqs[idx] || new Decimal("(e^1.79e308)2")
+    },
     resource: "loop starts",
     baseResource: "starts",
-    baseAmount() { return player.points },
-    type: "normal",
-    exponent: 0.222,
+    baseAmount() { return player.s.points },
+    type: "static",
+    base: 1,
+    exponent: 1,
+    canBuyMax() { return false },
     row: 2,
+    hotkeys: [
+        { key: "l", description: "L: Reset for Loop Starts", onPress() { if (canReset(this.layer)) doReset(this.layer) } },
+    ],
     layerShown() { 
-        return player.p.completedAchievements.includes("begin")
+        return hasUpgrade('s', 24) || hasMilestone('p', 2) || player.ls.points.gte(1) || player.le.points.gte(1)
     },
     gainMult() {
         let mult = new Decimal(1)
@@ -891,5 +1143,166 @@ addLayer("ls", {
     gainExp() {
         let exp = new Decimal(1)
         return exp
+    },
+    resetsNothing() { return true },
+    onPrestige(gain) {
+        player.points = new Decimal(0)
+        layerDataReset("s")
+    },
+    milestones: {
+        0: {
+            requirementDescription: "1 Loop Start",
+            effectDescription: "Debuff: ^0.75 qlay and start gain. Buff: Unlock a new buyable in starts.",
+            done() { return player.ls.points.gte(1) },
+        },
+        1: {
+            requirementDescription: "2 Loop Starts",
+            effectDescription: "Debuff: ^0.5 qlay and start gain. Buff: Unlock 2 new buyables in starts.",
+            done() { return player.ls.points.gte(2) },
+        },
+        2: {
+            requirementDescription: "3 Loop Starts",
+            effectDescription: "Debuff: ^0.3 qlay and start gain. Buff: Unlock a new buyable and automatically buy all start upgrades + first 3 buyables.",
+            done() { return player.ls.points.gte(3) },
+        },
+        3: {
+            requirementDescription: "4 Loop Starts",
+            effectDescription: "Debuff: ^0.15 qlay and start gain. Buff: Unlock the last buyable.",
+            done() { return player.ls.points.gte(4) },
+        },
+        4: {
+            requirementDescription: "5 Loop Starts",
+            effectDescription: "Debuff: ^0 qlay and start gain. Buff: End the loop.",
+            done() { return player.ls.points.gte(5) },
+        },
+    },
+})
+
+addLayer("le", {
+    name: "loopend",
+    symbol: "LE",
+    position: 1,
+    startData() {
+        return {
+            unlocked: true,
+            points: new Decimal(0),
+        }
+    },
+    tooltip: "Loop End",
+    nodeStyle: {
+        background: "linear-gradient(#f04e72, #9e2541, #2e0912)",
+        backgroundOrigin: "border-box",
+        borderColor: "rgba(240, 78, 114, 0.45)",
+        color: "rgb(255, 255, 255)"
+    },
+    color: "#f04e72",
+    requires: new Decimal(5),
+    resource: "loop ends",
+    baseResource: "loop starts",
+    baseAmount() { return player.ls.points },
+    type: "normal",
+    exponent: 0.5,
+    getResetGain() {
+        if (player.ls.points.lt(5)) return new Decimal(0)
+        return player.ls.points.sqrt().times(tmp.le.gainMult).pow(tmp.le.gainExp).floor()
+    },
+    getNextAt() {
+        let nextGain = new Decimal(layers.le.getResetGain()).add(1)
+        return nextGain.root(tmp.le.gainExp).div(tmp.le.gainMult).pow(2).ceil().max(5)
+    },
+    canReset() {
+        return player.ls.points.gte(5)
+    },
+    row: 3,
+    layerShown() {
+        return hasMilestone('ls', 4) || player.le.points.gte(1) || player.le.total.gte(1) || player.le.upgrades.length > 0
+    },
+    hotkeys: [
+        { key: "e", description: "E: Reset for Loop Ends", onPress() { if (canReset(this.layer)) doReset(this.layer) } },
+    ],
+    resetsNothing() { return true },
+    onPrestige(gain) {
+        player.points = new Decimal(0)
+        layerDataReset("s")
+        layerDataReset("ls")
+        player.ls.milestones = []
+    },
+    gainMult() {
+        let mult = new Decimal(1)
+        if (hasUpgrade('le', 12)) mult = mult.times(upgradeEffect('le', 12))
+        if (hasUpgrade('le', 13)) mult = mult.times(10)
+        return mult
+    },
+    gainExp() {
+        return new Decimal(1)
+    },
+    upgrades: {
+        11: {
+            title: "Uhm. What.",
+            description: "Loop Ends and Starts boost qlay and start gain after the negative exponent!",
+            cost: new Decimal(1),
+            effect() {
+                return player.le.points.add(1).pow(1000).times(player.s.points.add(1).pow(1.05))
+            },
+            effectDisplay() { return format(upgradeEffect(this.layer, this.id)) + "x" },
+        },
+        12: {
+            title: "Oh my god it's boost time",
+            description: "Protons boost Loop End gain. (Capped at x5)",
+            cost: new Decimal(3),
+            effect() {
+                return new Decimal(layers.p.getTotalAchievementValue()).add(1).pow(0.15).min(5)
+            },
+            effectDisplay() { return format(upgradeEffect(this.layer, this.id)) + "x" },
+            unlocked() { return hasUpgrade('le', 11) },
+        },
+        13: {
+            title: "Let's just make this easier...",
+            description: "Loop Start debuffs are weaker.",
+            cost: new Decimal(15),
+            unlocked() { return hasUpgrade('le', 12) },
+        },
+        14: {
+            title: "The... end.",
+            description: "Unlock.. End.",
+            cost: new Decimal(50),
+            unlocked() { return hasUpgrade('le', 13) },
+        },
+    },
+})
+
+addLayer("e", {
+    name: "end",
+    symbol: "E",
+    position: 1,
+    startData() {
+        return {
+            unlocked: true,
+            points: new Decimal(0),
+        }
+    },
+    tooltip: "End",
+    nodeStyle: {
+        background: "linear-gradient(#a31440, #5c0d26, #1a040b)",
+        backgroundOrigin: "border-box",
+        borderColor: "rgba(163, 20, 64, 0.4)",
+        color: "rgb(255, 255, 255)"
+    },
+    color: "#a31440",
+    requires: new Decimal(100),
+    resource: "ends",
+    baseResource: "loop ends",
+    baseAmount() { return player.le.points },
+    type: "normal",
+    exponent: 0.5,
+    row: 4,
+    layerShown() {
+        return hasUpgrade('le',14) || player.e.points.gte(1)
+    },
+    gainMult() {
+        return new Decimal(1)
+    },
+    gainExp() {
+        return new Decimal(1)
     },
 })

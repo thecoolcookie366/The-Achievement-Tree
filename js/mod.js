@@ -6,7 +6,7 @@ let modInfo = {
 
 	discordName: "Cookie's Creations Server",
 	discordLink: "https://discord.gg/aUbDYX5Z3a",
-	initialStartPoints: new Decimal (0), // Used for hard resets and new players
+	initialStartPoints: new Decimal (1), // Used for hard resets and new players
 	offlineLimit: 296280,  // In hours
 }
 
@@ -27,7 +27,7 @@ let changelog = `<h1>Changelog:</h1><br>
 		- Woohoo! New game! Have fun.<br>
 		<br>`
 
-let winText = `<i>But this spacetime isn't real, right?</i>`
+let winText = `<i>Now what? The end has been rea- oh. Achievements are left to complete.</i>`
 
 // If you add new functions anywhere inside of a layer, and those functions have an effect when called, add them here.
 // (The ones here are examples, all official functions are already taken care of)
@@ -48,11 +48,30 @@ function getPointGen() {
 		return new Decimal(0)
 
 	let gain = new Decimal(0)
-	if (hasUpgrade('s',11)) gain = new Decimal(0.2)
-	if (hasUpgrade('s',12)) gain = gain.mul(2)
-	if (hasUpgrade('s',13)) gain = gain.mul(2.5)
+	if (hasUpgrade('s', 11)) gain = gain.add(0.2)
+	if (hasUpgrade('s', 12)) gain = gain.times(2)
+	if (hasUpgrade('s', 13)) gain = gain.times(2.5)
+	if (hasUpgrade('s', 22)) gain = gain.times(upgradeEffect('s', 22))
+	if (hasUpgrade('s', 24)) gain = gain.times(100)
+	if (hasMilestone('ls', 0)) gain = gain.times(buyableEffect('s', 11))
+	if (hasMilestone('ls', 1)) gain = gain.times(buyableEffect('s', 12))
+
+	let inNegLoop = player.le.points.gte(1) && !hasUpgrade('le', 14)
+	if (inNegLoop) {
+		let negExp = hasUpgrade('le', 13) ? -0.01 : -0.1
+		gain = gain.max(1).pow(negExp)
+	} else {
+		if (hasMilestone('ls', 4)) gain = gain.pow(0)
+		else if (hasMilestone('ls', 3)) gain = gain.pow(0.15)
+		else if (hasMilestone('ls', 2)) gain = gain.pow(0.3)
+		else if (hasMilestone('ls', 1)) gain = gain.pow(0.5)
+		else if (hasMilestone('ls', 0)) gain = gain.pow(0.75)
+	}
+
+	if (hasUpgrade('le', 11)) gain = gain.times(upgradeEffect('le', 11))
 	return gain
 }
+
 
 // You can add non-layer related variables that should to into "player" and be saved here, along with default values
 function addedPlayerData() { return {
@@ -64,7 +83,7 @@ var displayThings = [
 
 // Determines when the game "ends"
 function isEndgame() {
-	return false
+	return player.e.points.gte(1)
 }
 
 
