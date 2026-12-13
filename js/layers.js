@@ -116,14 +116,38 @@ addLayer("p", {
             }
         })
         if (!window.lastCompletedAchs) {
-            window.lastCompletedAchs = [...player.p.completedAchievements]
+            window.lastCompletedAchs = (player.timePlayed < 1) ? [] : [...player.p.completedAchievements]
         } else {
             player.p.completedAchievements.forEach(achId => {
                 if (!window.lastCompletedAchs.includes(achId)) {
                     window.lastCompletedAchs.push(achId)
                     let found = Object.values(layers.p.customAchievements).find(ac => ac.id === achId)
                     if (found) {
-                        doPopup("achievement", found.name, "Achievement Unlocked!", 5, found.color || "#00ffcc")
+                        let c = found.color || "#00ffcc"
+                        let valText = (found.rarity === 0 || found.rarity === Infinity) ? "Value: &empty;" : `Value: ${found.rarity.toLocaleString()}`
+                        let iconHTML = `<div style="font-size: 26px; width: 32px; text-align: center; color: ${c}; flex-shrink: 0;">${found.icon || "◎"}</div>`
+                        if (found.is3DCube) {
+                            iconHTML = `
+                            <div style="width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                    <polygon points="12 2 22 7 22 17 12 22 2 17 2 7" />
+                                    <polyline points="2 7 12 12 22 7" />
+                                    <line x1="12" y1="12" x2="12" y2="22" />
+                                </svg>
+                            </div>`
+                        }
+
+                        let popupHTML = `
+                            <div class="custom-ach-card" style="background:#161616; border:2px solid ${c}; border-radius:6px; padding:10px 14px; display:flex; align-items:center; gap:14px; text-align:left; font-family:monospace; box-shadow:inset 0 0 10px rgba(0,0,0,0.6), 0 0 12px rgba(0,0,0,0.85);">
+                                ${iconHTML}
+                                <div style="flex:1;">
+                                    <div style="color:${c}; font-weight:bold; font-size:15px; text-shadow:0 0 4px ${c};">${found.name}</div>
+                                    <div style="color:#ffffff; font-size:12px; margin-top:2px;">${valText} &bull; <span style="color:#4ef072; font-weight:bold;">Achievement Unlocked!</span></div>
+                                    <div style="color:#cccccc; font-style:italic; font-size:11px; margin-top:2px;">${found.desc}</div>
+                                </div>
+                            </div>
+                        `
+                        doPopup("none", popupHTML, "", 5, "transparent")
                     }
                 }
             })
