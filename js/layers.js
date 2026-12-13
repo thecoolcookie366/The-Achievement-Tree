@@ -115,6 +115,22 @@ addLayer("p", {
                 }
             }
         })
+        if (!window.lastCompletedAchs) {
+            window.lastCompletedAchs = [...player.p.completedAchievements]
+        } else {
+            player.p.completedAchievements.forEach(achId => {
+                if (!window.lastCompletedAchs.includes(achId)) {
+                    window.lastCompletedAchs.push(achId)
+                    let found = Object.values(layers.p.customAchievements).find(ac => ac.id === achId)
+                    if (found) {
+                        doPopup("achievement", found.name, "Achievement Unlocked!", 5, found.color || "#00ffcc")
+                    }
+                }
+            })
+            if (player.p.completedAchievements.length < window.lastCompletedAchs.length) {
+                window.lastCompletedAchs = [...player.p.completedAchievements]
+            }
+        }
     },
     customAchievements: {
         1: {
